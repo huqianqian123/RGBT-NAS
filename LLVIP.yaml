@@ -1,0 +1,8 @@
+path: D:/EXPR/data/LLVIP  # dataset root dir
+train: D:/EXPR/data/LLVIP/visible/train  # train images
+val: D:/EXPR/data/LLVIP/visible/test  # val images
+test:  # test images (optional)
+
+# Classes
+nc: 1  # number of classes
+names: ['person']  # class names

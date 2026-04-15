@@ -1,0 +1,41 @@
+2026-04-14 20:39:59,324 args = Namespace(C=128, L=8, Ti=5, Tm=2, annotation='egogestureall_but_None.json', arch_learning_rate=0.0003, arch_weight_decay=0.001, batchsize=8, begin_search_epoch=0, checkpointdir='checkpoints/ego', datadir='EgoGesture', depth_cp='egogesture_resnext_1.0x_Depth_32_acc_93.61060.pth', drpt=0, epochs=30, eta_max=0.003, eta_min=1e-06, multiplier=2, node_multiplier=3, node_steps=3, num_classes=5, num_input_nodes=6, num_keep_edges=2, num_outputs=1, num_workers=0, parallel=False, proxy_dataset_size=1000, rgb_cp='egogesture_resnext_1.0x_RGB_32_acc_94.01245.pth', save='final_exp/ego\\search-EXP-20260414-203959', seed=2, small_dataset=False, steps=2, weight_decay=0.0001)
+2026-04-14 20:40:21,197 Using proxy dataset: 1000 samples (from 12025)
+2026-04-14 20:40:21,207 Test dataset not found, using validation set for testing
+2026-04-14 20:40:21,208 Dataset split - Train: 800, Val: 200, Test: 200
+2026-04-14 20:40:21,208 BM-NAS for RGBT Started.
+2026-04-14 20:40:21,845 Epoch: 0/30
+2026-04-14 20:40:21,845 EXP: final_exp/ego\search-EXP-20260414-203959
+2026-04-14 20:40:21,846 Learning Rate: 0.003
+2026-04-14 20:42:23,391 train Loss: 70.6533
+2026-04-14 20:42:23,391 train mAP@50: 0.0000
+2026-04-14 20:42:23,393 Genotype(edges=[('skip', 4), ('skip', 5), ('skip', 0), ('skip', 2)], steps=[StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 1), ('skip', 0), ('skip', 3), ('skip', 1)], inner_steps=['ConvGLU', 'SpatialAttnFusion', 'SpatialAttnFusion'], inner_concat=[2, 3, 4]), StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 0), ('skip', 2)], inner_steps=['Sum', 'ConvGLU', 'SpatialAttnFusion'], inner_concat=[2, 3, 4])], concat=[6, 7])
+2026-04-14 20:42:23,393 Architecture Learning Rate: 0.0003
+2026-04-14 20:42:23,396 Learning Rate: 0.0027191348995674242
+2026-04-14 20:42:56,939 dev mAP@50: 0.0000
+2026-04-14 20:42:56,941 Genotype(edges=[('skip', 2), ('skip', 5), ('skip', 4), ('skip', 5)], steps=[StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 2), ('skip', 3)], inner_steps=['ConvGLU', 'SpatialAttnFusion', 'ConvGLU'], inner_concat=[2, 3, 4]), StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 0), ('skip', 2)], inner_steps=['ConvGLU', 'Sum', 'ConvGLU'], inner_concat=[2, 3, 4])], concat=[6, 7])
+2026-04-14 20:42:57,468 Current best dev mAP@50: 0.0000, at training epoch: 0
+2026-04-14 20:42:57,468 Epoch: 1/30
+2026-04-14 20:42:57,468 EXP: final_exp/ego\search-EXP-20260414-203959
+2026-04-14 20:42:57,471 Learning Rate: 0.0027191348995674242
+2026-04-14 20:45:18,613 train Loss: 67.1747
+2026-04-14 20:45:18,614 train mAP@50: 0.0000
+2026-04-14 20:45:18,614 Genotype(edges=[('skip', 2), ('skip', 5), ('skip', 4), ('skip', 5)], steps=[StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 2), ('skip', 3)], inner_steps=['ConvGLU', 'SpatialAttnFusion', 'ConvGLU'], inner_concat=[2, 3, 4]), StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 0), ('skip', 2)], inner_steps=['ConvGLU', 'Sum', 'ConvGLU'], inner_concat=[2, 3, 4])], concat=[6, 7])
+2026-04-14 20:45:18,616 Architecture Learning Rate: 0.0003
+2026-04-14 20:45:18,618 Learning Rate: 0.0019728222862231298
+2026-04-14 20:45:54,029 dev mAP@50: 0.0000
+2026-04-14 20:45:54,032 Genotype(edges=[('skip', 2), ('skip', 5), ('skip', 4), ('skip', 5)], steps=[StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 1), ('skip', 0), ('skip', 2), ('skip', 3)], inner_steps=['ConvGLU', 'Sum', 'ConvGLU'], inner_concat=[2, 3, 4]), StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 2), ('skip', 0)], inner_steps=['Sum', 'ConcatConv', 'ConcatConv'], inner_concat=[2, 3, 4])], concat=[6, 7])
+2026-04-14 20:45:54,625 Current best dev mAP@50: 0.0000, at training epoch: 1
+2026-04-14 20:45:54,625 Epoch: 2/30
+2026-04-14 20:45:54,625 EXP: final_exp/ego\search-EXP-20260414-203959
+2026-04-14 20:45:54,628 Learning Rate: 0.0019728222862231298
+2026-04-14 20:48:16,185 train Loss: 66.9741
+2026-04-14 20:48:16,185 train mAP@50: 0.0000
+2026-04-14 20:48:16,188 Genotype(edges=[('skip', 2), ('skip', 5), ('skip', 4), ('skip', 5)], steps=[StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 1), ('skip', 0), ('skip', 2), ('skip', 3)], inner_steps=['ConvGLU', 'Sum', 'ConvGLU'], inner_concat=[2, 3, 4]), StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 2), ('skip', 0)], inner_steps=['Sum', 'ConcatConv', 'ConcatConv'], inner_concat=[2, 3, 4])], concat=[6, 7])
+2026-04-14 20:48:16,188 Architecture Learning Rate: 0.0003
+2026-04-14 20:48:16,191 Learning Rate: 0.0010460986131856555
+2026-04-14 20:48:57,306 dev mAP@50: 0.0000
+2026-04-14 20:48:57,307 Genotype(edges=[('skip', 4), ('skip', 5), ('skip', 2), ('skip', 4)], steps=[StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 1), ('skip', 0), ('skip', 2), ('skip', 3)], inner_steps=['ConvGLU', 'Sum', 'ConvGLU'], inner_concat=[2, 3, 4]), StepGenotype(inner_edges=[('skip', 1), ('skip', 0), ('skip', 2), ('skip', 1), ('skip', 3), ('skip', 2)], inner_steps=['Sum', 'ConcatConv', 'ConcatConv'], inner_concat=[2, 3, 4])], concat=[6, 7])
+2026-04-14 20:48:57,894 Current best dev mAP@50: 0.0000, at training epoch: 2
+2026-04-14 20:48:57,894 Epoch: 3/30
+2026-04-14 20:48:57,894 EXP: final_exp/ego\search-EXP-20260414-203959
+2026-04-14 20:48:57,897 Learning Rate: 0.0010460986131856555

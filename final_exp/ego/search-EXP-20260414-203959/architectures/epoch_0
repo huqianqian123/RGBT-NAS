@@ -1,0 +1,112 @@
+digraph {
+	node [align=center fontname=helvetica fontsize=20 height=0.5 penwidth=2 shape=rect style="rounded, filled" width=0.5]
+	edge [fontname=times fontsize=20 penwidth=1.5]
+	rankdir=LR
+	{
+	}
+	{
+		node [shape=box]
+		rankdir=BT
+		rank=same
+		RGB_1 -> RGB_2
+		RGB_2 -> RGB_3
+		subgraph cluster_video_features {
+			node [shape=box]
+			align=center color=lightgrey fontsize=20 style="rounded, filled"
+			RGB_1 [fillcolor=lightskyblue1]
+			RGB_2 [fillcolor=lightskyblue1]
+			RGB_3 [fillcolor=lightskyblue1]
+		}
+		IR_1 -> IR_2
+		IR_2 -> IR_3
+		subgraph cluster_skeleton_features {
+			node [shape=box]
+			align=center color=lightgrey fontsize=20 style="rounded, filled"
+			IR_1 [fillcolor=darkolivegreen1]
+			IR_2 [fillcolor=darkolivegreen1]
+			IR_3 [fillcolor=darkolivegreen1]
+		}
+		RGB_3 -> IR_1 [style=invis]
+	}
+	subgraph cluster_step_0 {
+		node [shape=box style="rounded, filled"]
+		align=center color=tan1 fontsize=20 style="rounded, filled"
+		{
+			"C1_S1
+ConvGLU" [fillcolor=khaki1]
+			"C1_S2
+SpatialAttnFusion" [fillcolor=khaki1]
+			"C1_S3
+ConvGLU" [fillcolor=khaki1]
+		}
+		X_C1 [fillcolor=maroon2]
+		Y_C1 [fillcolor=green3]
+		Z_C1 [fillcolor=purple]
+		Y_C1 -> "C1_S1
+ConvGLU"
+		X_C1 -> "C1_S1
+ConvGLU"
+		"C1_S1
+ConvGLU" -> "C1_S2
+SpatialAttnFusion"
+		Y_C1 -> "C1_S2
+SpatialAttnFusion"
+		"C1_S1
+ConvGLU" -> "C1_S3
+ConvGLU"
+		"C1_S2
+SpatialAttnFusion" -> "C1_S3
+ConvGLU"
+		"C1_S3
+ConvGLU" -> Z_C1
+		"C1_S2
+SpatialAttnFusion" -> Z_C1
+		"C1_S1
+ConvGLU" -> Z_C1
+	}
+	RGB_3 -> X_C1 [color=blue]
+	IR_3 -> Y_C1 [color=blue]
+	subgraph cluster_step_1 {
+		node [shape=box style="rounded, filled"]
+		align=center color=tan1 fontsize=20 style="rounded, filled"
+		{
+			"C2_S1
+ConvGLU" [fillcolor=khaki1]
+			"C2_S2
+Sum" [fillcolor=khaki1]
+			"C2_S3
+ConvGLU" [fillcolor=khaki1]
+		}
+		X_C2 [fillcolor=maroon2]
+		Y_C2 [fillcolor=green3]
+		Z_C2 [fillcolor=purple]
+		Y_C2 -> "C2_S1
+ConvGLU"
+		X_C2 -> "C2_S1
+ConvGLU"
+		"C2_S1
+ConvGLU" -> "C2_S2
+Sum"
+		Y_C2 -> "C2_S2
+Sum"
+		X_C2 -> "C2_S3
+ConvGLU"
+		"C2_S1
+ConvGLU" -> "C2_S3
+ConvGLU"
+		"C2_S3
+ConvGLU" -> Z_C2
+		"C2_S2
+Sum" -> Z_C2
+		"C2_S1
+ConvGLU" -> Z_C2
+	}
+	IR_2 -> X_C2 [color=blue]
+	IR_3 -> Y_C2 [color=blue]
+	"Reduction
+Output" [fillcolor=grey91]
+	Z_C1 -> "Reduction
+Output" [color=blue]
+	Z_C2 -> "Reduction
+Output" [color=blue]
+}

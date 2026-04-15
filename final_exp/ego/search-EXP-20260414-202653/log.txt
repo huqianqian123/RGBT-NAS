@@ -1,0 +1,5 @@
+2026-04-14 20:26:53,554 args = Namespace(C=128, L=8, Ti=5, Tm=2, annotation='egogestureall_but_None.json', arch_learning_rate=0.0003, arch_weight_decay=0.001, batchsize=8, begin_search_epoch=3, checkpointdir='checkpoints/ego', datadir='EgoGesture', depth_cp='egogesture_resnext_1.0x_Depth_32_acc_93.61060.pth', drpt=0, epochs=30, eta_max=0.003, eta_min=1e-06, multiplier=2, node_multiplier=3, node_steps=3, num_classes=5, num_input_nodes=6, num_keep_edges=2, num_outputs=1, num_workers=0, parallel=False, proxy_dataset_size=1000, rgb_cp='egogesture_resnext_1.0x_RGB_32_acc_94.01245.pth', save='final_exp/ego\\search-EXP-20260414-202653', seed=2, small_dataset=False, steps=2, weight_decay=0.0001)
+2026-04-14 20:27:14,719 Using proxy dataset: 1000 samples (from 12025)
+2026-04-14 20:27:14,729 Test dataset not found, using validation set for testing
+2026-04-14 20:27:14,730 Dataset split - Train: 800, Val: 200, Test: 200
+2026-04-14 20:27:14,730 BM-NAS for RGBT Started.
