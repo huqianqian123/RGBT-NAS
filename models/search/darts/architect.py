@@ -26,5 +26,10 @@ class Architect(object):
     def _backward_step(self, input_valid, target_valid):
         logits = self.model(input_valid)
         loss = self.criterion(logits, target_valid)
+        
+        # 【修复】如果损失是元组（如 YOLO 检测任务），取第一个元素作为损失值
+        if isinstance(loss, tuple):
+            loss = loss[0]
+        loss = loss.sum()
         loss.backward()
     

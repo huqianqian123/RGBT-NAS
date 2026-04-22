@@ -1,6 +1,7 @@
 import torch
 import torch.optim as op
 import numpy as np
+from numpy import indices
 from torch.utils.data import DataLoader, random_split, Subset
 import torchvision
 import torchvision.transforms as transforms
@@ -102,7 +103,7 @@ class RGBT_Searcher():
         self.opt = parse_opts(self.args)
         
         # 加载完整的训练数据集
-        full_dataset = rgbt_data(
+        train_dataset = rgbt_data(
             data_dir=self.opt.rgbt_path, 
             split='train',
             img_size=640,
@@ -110,50 +111,71 @@ class RGBT_Searcher():
             augment=True
         )
         
-        # ===== 代理数据集采样 =====
-        proxy_dataset_size = getattr(args, 'proxy_dataset_size', None)  # 从命令行参数获取
-        print(f"Proxy dataset size: {proxy_dataset_size}")
-        if proxy_dataset_size is not None and proxy_dataset_size > 0:
-            # 随机采样指定数量的样本
-            total_size = len(full_dataset)
-            if proxy_dataset_size > total_size:
-                self.logger.warning(f"Proxy dataset size ({proxy_dataset_size}) exceeds total size ({total_size}), using all data")
-                proxy_dataset_size = total_size
-            
-            # 生成随机索引
-            indices = torch.randperm(total_size, generator=torch.Generator().manual_seed(42)).tolist()
-            selected_indices = indices[:proxy_dataset_size]
-            
-            # 创建子集
-            full_dataset = Subset(full_dataset, selected_indices)
-            self.logger.info(f"Using proxy dataset: {proxy_dataset_size} samples (from {total_size})")
-        
-        # 计算训练集和验证集的划分比例
-        val_ratio = getattr(args, 'val_ratio', 0.2)  # 默认 20% 作为验证集
-        train_size = int((1 - val_ratio) * len(full_dataset))
-        val_size = len(full_dataset) - train_size
-        
-        # 随机划分训练集和验证集
-        train_dataset, val_dataset = random_split(
-            full_dataset, 
-            [train_size, val_size],
-            generator=torch.Generator().manual_seed(42)  # 固定随机种子保证可复现
-        )
+        # # ===== 代理数据集采样 =====
+
+        #
+        #     # 生成随机索引
+        #     indices = torch.randperm(total_size, generator=torch.Generator().manual_seed(42)).tolist()
+        #     selected_indices = indices[:proxy_dataset_size]
+        #
+        #     # 创建子集
+        #     full_dataset = Subset(full_dataset, selected_indices)
+        #     self.logger.info(f"Using proxy dataset: {proxy_dataset_size} samples (from {total_size})")
+        #
+        # # 计算训练集和验证集的划分比例
+        # val_ratio = getattr(args, 'val_ratio', 0.2)  # 默认 20% 作为验证集
+        # train_size = int((1 - val_ratio) * len(full_dataset))
+        # val_size = len(full_dataset) - train_size
+        #
+        # # 随机划分训练集和验证集
+        # train_dataset, val_dataset = random_split(
+        #     full_dataset,
+        #     [train_size, val_size],
+        #     generator=torch.Generator().manual_seed(42)  # 固定随机种子保证可复现
+        # )
         
         # 创建测试集（如果存在独立的测试目录）
-        try:
-            test_dataset = rgbt_data(
-                data_dir=self.opt.rgbt_path,
-                split='val',  # 假设 val 目录作为测试集
-                img_size=640,
-                use_scheme='A',
-                augment=False
-            )
-        except FileNotFoundError:
-            # 如果没有独立的测试集，使用验证集代替
-            self.logger.warning("Test dataset not found, using validation set for testing")
-            test_dataset = val_dataset
+        # try:
+        #     test_dataset = rgbt_data(
+        #         data_dir=self.opt.rgbt_path,
+        #         split='val',  # 假设 val 目录作为测试集
+        #         img_size=640,
+        #         use_scheme='A',
+        #         augment=False
+        #     )
+        # except FileNotFoundError:
+        #     # 如果没有独立的测试集，使用验证集代替
+        #     self.logger.warning("Test dataset not found, using validation set for testing")
+        #     test_dataset = val_dataset
+        val_dataset = rgbt_data(
+            data_dir=self.opt.rgbt_path,
+            split='test',  # 假设 val 目录作为测试集
+            img_size=640,
+            use_scheme='A',
+            augment=False
+        )
+        proxy_dataset_ratio = getattr(args, 'proxy_dataset_ratio', None)  # 从命令行参数获取
+        print(f"Proxy dataset ratio: {proxy_dataset_ratio}")
         
+        # 【修复】只有当 proxy_dataset_ratio 有效时才进行采样
+        if proxy_dataset_ratio is not None and proxy_dataset_ratio > 0:
+            for key in ['train', 'dev']:
+                # 确定当前要处理的数据集
+                current_dataset = train_dataset if key == 'train' else val_dataset
+                total_size = len(current_dataset)
+                proxy_dataset_size = int(total_size * proxy_dataset_ratio)
+                
+                # 【修复】在循环内生成随机索引
+                indices = torch.randperm(total_size, generator=torch.Generator().manual_seed(42)).tolist()
+                
+                if key == 'train':
+                    train_dataset = Subset(train_dataset, indices[:proxy_dataset_size])
+                    self.logger.info(f"Using proxy dataset (train): {proxy_dataset_size} samples (from {total_size})")
+                else:
+                    val_dataset = Subset(val_dataset, indices[:proxy_dataset_size])
+                    self.logger.info(f"Using proxy dataset (dev): {proxy_dataset_size} samples (from {total_size})")
+        
+        test_dataset = val_dataset
         # 创建 DataLoaders
         self.dataloaders = {
             'train': DataLoader(
@@ -182,7 +204,7 @@ class RGBT_Searcher():
             )
         }
         
-        self.logger.info(f"Dataset split - Train: {len(train_dataset)}, Val: {len(val_dataset)}, Test: {len(test_dataset)}")
+        # self.logger.info(f"Dataset split - Train: {len(train_dataset)}, Val: {len(val_dataset)}, Test: {len(test_dataset)}")
 
     def search(self):
         best_genotype = rgbt.train_darts_model(self.dataloaders,

@@ -24,10 +24,10 @@ def parse_args():
                         default='checkpoints/ego')
     parser.add_argument('--annotation', default='egogestureall_but_None.json', type=str, help='Annotation file path')
     parser.add_argument('--rgb_cp', type=str, help='rgb video model pth path',
-                        default='egogesture_resnext_1.0x_RGB_32_acc_94.01245.pth')
-    parser.add_argument('--depth_cp', type=str, help='depth video model pth path',
-                        default='egogesture_resnext_1.0x_Depth_32_acc_93.61060.pth')
-    parser.add_argument('--num_classes',type=int, help='number of classes', default=5)
+                        default='rgb.pt')
+    parser.add_argument('--ir_cp', type=str, help='ir video model pth path',
+                        default='ir.pt')
+    parser.add_argument('--num_classes',type=int, help='number of classes', default=1)
     # dataset and data parallel
     parser.add_argument('--datadir', type=str, help='data directory',
                         default='EgoGesture')
@@ -35,7 +35,7 @@ def parse_args():
     parser.add_argument('--parallel', help='Use several GPUs', action='store_true', dest='parallel',
                         default=False)
     parser.add_argument('--j', dest='num_workers', type=int, help='Dataloader CPUS', default=0)
-    parser.add_argument('--proxy_dataset_size',type=int,default=1000)
+    parser.add_argument('--proxy_dataset_ratio',type=float, help='proxy dataset ratio', default=0.1)
     # basic learning settings
     parser.add_argument('--batchsize', type=int, help='batch size', default=8)
     parser.add_argument('--epochs', type=int, help='training epochs', default=30)
@@ -50,8 +50,8 @@ def parse_args():
     parser.add_argument('--L', type=int, help='length after pool', default=8)
     parser.add_argument('--multiplier', type=int, help='cell output concat', default=2)
     parser.add_argument('--steps', type=int, help='cell steps', default=2)
-    parser.add_argument('--node_multiplier', type=int, help='inner node output concat', default=3)
-    parser.add_argument('--node_steps', type=int, help='inner node steps', default=3)
+    parser.add_argument('--node_multiplier', type=int, help='inner node output concat', default=2)
+    parser.add_argument('--node_steps', type=int, help='inner node steps', default=2)
 
     # number of classes
     parser.add_argument('--num_outputs', type=int, help='output dimension', default=1)

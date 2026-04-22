@@ -259,164 +259,98 @@ class RGBTDataset(Dataset):
     
     def _setup_transforms(self):
         """设置图像预处理变换"""
-        if self.augment:
-            # 可见光增强
-            self.visible_transform = transforms.Compose([
-                transforms.ToPILImage(),
-                transforms.Resize((self.img_size, self.img_size)),
-                transforms.RandomHorizontalFlip(p=0.5),
-                transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
-                transforms.RandomAffine(degrees=10, translate=(0.1, 0.1), scale=(0.9, 1.1)),
-                transforms.ToTensor(),
-                transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-            ])
-            
-            # 红外增强（无颜色抖动）
-            infrared_augments = [
-                transforms.ToPILImage(),
-                transforms.Resize((self.img_size, self.img_size)),
-                transforms.RandomHorizontalFlip(p=0.5),
-                transforms.RandomAffine(degrees=10, translate=(0.1, 0.1), scale=(0.9, 1.1)),
-            ]
-            
-            if self.ir_gaussian_blur:
-                infrared_augments.append(
-                    transforms.RandomApply([
-                        transforms.GaussianBlur(kernel_size=5, sigma=(0.5, 1.5))
-                    ], p=0.5)
-                )
-            
-            if self.ir_normalize_method == 'symmetric':
-                normalize = transforms.Normalize(mean=[0.5], std=[0.5])
-            elif self.ir_normalize_method == 'minmax':
-                normalize = transforms.Lambda(lambda x: x)
-            elif self.ir_normalize_method == 'zscore':
-                normalize = transforms.Normalize(mean=[0.35], std=[0.25])
-            else:
-                raise ValueError(f"Unknown normalize method: {self.ir_normalize_method}")
-            
-            infrared_augments.extend([transforms.ToTensor(), normalize])
-            self.infrared_transform = transforms.Compose(infrared_augments)
-        else:
-            # 验证/测试时的变换
-            self.visible_transform = transforms.Compose([
-                transforms.ToPILImage(),
-                transforms.Resize((self.img_size, self.img_size)),
-                transforms.ToTensor(),
-                transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-            ])
-            
-            if self.ir_normalize_method == 'symmetric':
-                normalize = transforms.Normalize(mean=[0.5], std=[0.5])
-            elif self.ir_normalize_method == 'minmax':
-                normalize = transforms.Lambda(lambda x: x)
-            elif self.ir_normalize_method == 'zscore':
-                normalize = transforms.Normalize(mean=[0.35], std=[0.25])
-            else:
-                raise ValueError(f"Unknown normalize method: {self.ir_normalize_method}")
-            
-            self.infrared_transform = transforms.Compose([
-                transforms.ToPILImage(),
-                transforms.Resize((self.img_size, self.img_size)),
-                transforms.ToTensor(),
-                normalize
-            ])
+        self.transform = transforms.Compose([
+            transforms.ToPILImage(),
+            transforms.Resize((self.img_size, self.img_size)),
+            transforms.ToTensor(),
+            # transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+        ])
     
     def __len__(self):
         return len(self.labels)
-    
+
     def __getitem__(self, index):
-        """
-        获取单个样本，返回 Ultralytics 要求的字典格式
-        参考 YOLODataset.__getitem__ 和 Format transform
-        """
         label_info = self.labels[index]
         im_file = label_info['im_file']
-        
+
         # ===== 加载可见光图像 =====
         visible_img = cv2.imread(im_file)
         if visible_img is None:
             raise ValueError(f"Failed to load visible image: {im_file}")
         visible_img = cv2.cvtColor(visible_img, cv2.COLOR_BGR2RGB)
-        
+
         # ===== 加载红外图像 =====
         if self.use_scheme == 'A':
-            infrared_path = im_file.replace('/visible/', '/infrared/')
+            infrared_path = str(im_file).replace('visible', 'infrared')
         else:
-            infrared_path = im_file.replace('visible_', 'infrared_')
-        
+            infrared_path = str(im_file).replace('visible_', 'infrared_')
+        print(infrared_path)
         if not os.path.exists(infrared_path):
-            LOGGER.warning(f"Infrared image not found: {infrared_path}")
-            infrared_img = visible_img.copy()
+            print(f"Infrared image not found: {infrared_path}")
         else:
             infrared_img = cv2.imread(infrared_path)
-            if infrared_img is None:
-                raise ValueError(f"Failed to load infrared image: {infrared_path}")
             infrared_img = cv2.cvtColor(infrared_img, cv2.COLOR_BGR2RGB)
-        
+
         # ===== 应用预处理 =====
-        visible_img = self.visible_transform(visible_img)
-        infrared_img = self.infrared_transform(infrared_img)
-        
-        # ===== 构建返回字典（Ultralytics 格式）=====
-        # 注意：batch_idx 在 collate_fn 中添加
-        result = {
-            'img': visible_img,           # (3, H, W) - 可见光图像
-            'ir_img': infrared_img,       # (3, H, W) - 红外图像
-            'cls': torch.from_numpy(label_info['cls']).long(),      # [N, 1]
+        visible_img = self.transform(visible_img)
+        infrared_img = self.transform(infrared_img)
+
+        # ===== 组装单独的 Label 字典 =====
+        label = {
+            'cls': torch.from_numpy(label_info['cls']).long(),  # [N, 1]
             'bboxes': torch.from_numpy(label_info['bboxes']).float(),  # [N, 4]
-            'batch_idx': torch.tensor([0]),  # 占位，collate_fn 会修正
             'im_file': im_file,
             'shape': torch.tensor(label_info['shape'])
         }
-        
-        return result
+
+        # 明确拆分返回: rgb图像, ir图像, 标签字典
+        return visible_img, infrared_img, label
 
 
 def collate_fn(batch):
     """
-    自定义 collate 函数（参考 YOLODataset.collate_fn）
-    将多个样本合并为批次，添加正确的 batch_idx
+    接收多个 (img, ir_img, label) 组成的列表
+    返回: batched_img, batched_ir_img, batched_label
     """
-    # 提取各个字段
-    imgs = [b['img'] for b in batch]
-    ir_imgs = [b['ir_img'] for b in batch]
-    cls_list = [b['cls'] for b in batch]
-    bboxes_list = [b['bboxes'] for b in batch]
-    
-    # 堆叠图像
+    # 将列表中的元组解包
+    imgs, ir_imgs, labels = zip(*batch)
+
+    # 堆叠图像: [B, C, H, W]
     imgs = torch.stack(imgs, 0)
     ir_imgs = torch.stack(ir_imgs, 0)
-    
+
     # 合并标签并添加 batch_idx
     batch_idx_list = []
     cls_merged = []
     bboxes_merged = []
-    
-    for i, (cls, bboxes) in enumerate(zip(cls_list, bboxes_list)):
+
+    for i, label in enumerate(labels):
+        cls = label['cls']
+        bboxes = label['bboxes']
         n = len(cls)
         if n > 0:
             batch_idx_list.append(torch.full((n, 1), i, dtype=torch.long))
             cls_merged.append(cls)
             bboxes_merged.append(bboxes)
-    
+
+    # 拼接所有目标的框和类别
     if len(batch_idx_list) > 0:
-        batch_idx = torch.cat(batch_idx_list, 0)
-        cls = torch.cat(cls_merged, 0)
-        bboxes = torch.cat(bboxes_merged, 0)
+        batch_idx = torch.cat(batch_idx_list, 0).view(-1)  # [Total_N]
+        cls = torch.cat(cls_merged, 0).view(-1, 1)  # [Total_N, 1]
+        bboxes = torch.cat(bboxes_merged, 0)  # [Total_N, 4]
     else:
-        batch_idx = torch.zeros(0, 1, dtype=torch.long)
+        batch_idx = torch.zeros(0, dtype=torch.long)
         cls = torch.zeros(0, 1, dtype=torch.long)
         bboxes = torch.zeros(0, 4, dtype=torch.float32)
-    
-    # 返回字典格式（与 YOLODataset 一致）
-    return {
-        'img': imgs,
-        'ir_img': ir_imgs,
-        'batch_idx': batch_idx.view(-1),  # [N]
-        'cls': cls.view(-1, 1),           # [N, 1]
-        'bboxes': bboxes                   # [N, 4]
+
+    # 构建 YOLO v8DetectionLoss 需要的 Target 字典
+    batched_labels = {
+        'batch_idx': batch_idx,
+        'cls': cls,
+        'bboxes': bboxes
     }
+
+    return imgs, ir_imgs, batched_labels
 
 
 # 测试代码
@@ -431,21 +365,21 @@ if __name__ == '__main__':
     print(f"Dataset size: {len(train_dataset)}")
     
     # 测试单个样本
-    sample = train_dataset[0]
-    print(f"\nSample keys: {sample.keys()}")
-    print(f"Visible img shape: {sample['img'].shape}")
-    print(f"Infrared img shape: {sample['ir_img'].shape}")
-    print(f"Cls shape: {sample['cls'].shape}")
-    print(f"Bboxes shape: {sample['bboxes'].shape}")
+    img, ir_img, label = train_dataset[0]
+    print(f"\nSample keys: {label.keys()}")
+    print(f"Visible img shape: {img.shape}")
+    print(f"Infrared img shape: {ir_img.shape}")
+    print(f"Cls shape: {label['cls'].shape}")
+    print(f"Bboxes shape: {label['bboxes'].shape}")
     
     # 测试 DataLoader
     from torch.utils.data import DataLoader
     loader = DataLoader(train_dataset, batch_size=4, collate_fn=collate_fn)
-    batch = next(iter(loader))
+    imgs, ir_imgs, batched_labels = next(iter(loader))
     
-    print(f"\nBatch keys: {batch.keys()}")
-    print(f"Batch img shape: {batch['img'].shape}")
-    print(f"Batch ir_img shape: {batch['ir_img'].shape}")
-    print(f"Batch batch_idx shape: {batch['batch_idx'].shape}")
-    print(f"Batch cls shape: {batch['cls'].shape}")
-    print(f"Batch bboxes shape: {batch['bboxes'].shape}")
+    print(f"\nBatch keys: {batched_labels.keys()}")
+    print(f"Batch img shape: {imgs.shape}")
+    print(f"Batch ir_img shape: {ir_imgs.shape}")
+    print(f"Batch batch_idx shape: {batched_labels['batch_idx'].shape}")
+    print(f"Batch cls shape: {batched_labels['cls'].shape}")
+    print(f"Batch bboxes shape: {batched_labels['bboxes'].shape}")
