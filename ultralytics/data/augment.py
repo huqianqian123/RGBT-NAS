@@ -1381,6 +1381,44 @@ class RandomHSV:
         self.sgain = sgain
         self.vgain = vgain
 
+    # def __call__(self, labels: dict[str, Any]) -> dict[str, Any]:
+    #     """Apply random HSV augmentation to an image within predefined limits.
+    #
+    #     This method modifies the input image by randomly adjusting its Hue, Saturation, and Value (HSV) channels. The
+    #     adjustments are made within the limits set by hgain, sgain, and vgain during initialization.
+    #
+    #     Args:
+    #         labels (dict[str, Any]): A dictionary containing image data and metadata. Must include an 'img' key with the
+    #             image as a numpy array.
+    #
+    #     Returns:
+    #         (dict[str, Any]): The labels dictionary with the HSV-augmented image.
+    #
+    #     Examples:
+    #         >>> hsv_augmenter = RandomHSV(hgain=0.5, sgain=0.5, vgain=0.5)
+    #         >>> labels = {"img": np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)}
+    #         >>> labels = hsv_augmenter(labels)
+    #         >>> augmented_img = labels["img"]
+    #     """
+    #     img = labels["img"]
+    #     if img.shape[-1] != 3:  # only apply to RGB images
+    #         return labels
+    #     if self.hgain or self.sgain or self.vgain:
+    #         dtype = img.dtype  # uint8
+    #
+    #         r = np.random.uniform(-1, 1, 3) * [self.hgain, self.sgain, self.vgain]  # random gains
+    #         x = np.arange(0, 256, dtype=r.dtype)
+    #         # lut_hue = ((x * (r[0] + 1)) % 180).astype(dtype)   # original hue implementation from ultralytics<=8.3.78
+    #         lut_hue = ((x + r[0] * 180) % 180).astype(dtype)
+    #         lut_sat = np.clip(x * (r[1] + 1), 0, 255).astype(dtype)
+    #         lut_val = np.clip(x * (r[2] + 1), 0, 255).astype(dtype)
+    #         lut_sat[0] = 0  # prevent pure white changing color, introduced in 8.3.79
+    #
+    #         hue, sat, val = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2HSV))
+    #         im_hsv = cv2.merge((cv2.LUT(hue, lut_hue), cv2.LUT(sat, lut_sat), cv2.LUT(val, lut_val)))
+    #         cv2.cvtColor(im_hsv, cv2.COLOR_HSV2BGR, dst=img)  # no return needed
+    #     return labels
+        # ... existing code ...
     def __call__(self, labels: dict[str, Any]) -> dict[str, Any]:
         """Apply random HSV augmentation to an image within predefined limits.
 
@@ -1401,23 +1439,51 @@ class RandomHSV:
             >>> augmented_img = labels["img"]
         """
         img = labels["img"]
-        if img.shape[-1] != 3:  # only apply to RGB images
-            return labels
-        if self.hgain or self.sgain or self.vgain:
-            dtype = img.dtype  # uint8
 
-            r = np.random.uniform(-1, 1, 3) * [self.hgain, self.sgain, self.vgain]  # random gains
+        if img.shape[-1] == 6:
+            rgb_part = img[:, :, :3]
+            ir_part = img[:, :, 3:]
+
+            if self.hgain or self.sgain or self.vgain:
+                dtype = rgb_part.dtype
+
+                r = np.random.uniform(-1, 1, 3) * [self.hgain, self.sgain, self.vgain]
+                x = np.arange(0, 256, dtype=r.dtype)
+                lut_hue = ((x + r[0] * 180) % 180).astype(dtype)
+                lut_sat = np.clip(x * (r[1] + 1), 0, 255).astype(dtype)
+                lut_val = np.clip(x * (r[2] + 1), 0, 255).astype(dtype)
+                lut_sat[0] = 0
+
+                hue, sat, val = cv2.split(cv2.cvtColor(rgb_part, cv2.COLOR_BGR2HSV))
+                im_hsv = cv2.merge((cv2.LUT(hue, lut_hue), cv2.LUT(sat, lut_sat), cv2.LUT(val, lut_val)))
+                rgb_part = cv2.cvtColor(im_hsv, cv2.COLOR_HSV2BGR)
+
+                hue_ir, sat_ir, val_ir = cv2.split(cv2.cvtColor(ir_part, cv2.COLOR_BGR2HSV))
+                im_hsv_ir = cv2.merge(
+                    (cv2.LUT(hue_ir, lut_hue), cv2.LUT(sat_ir, lut_sat), cv2.LUT(val_ir, lut_val)))
+                ir_part = cv2.cvtColor(im_hsv_ir, cv2.COLOR_HSV2BGR)
+
+            labels["img"] = np.concatenate([rgb_part, ir_part], axis=-1)
+            return labels
+
+        if img.shape[-1] != 3:
+            return labels
+
+        if self.hgain or self.sgain or self.vgain:
+            dtype = img.dtype
+
+            r = np.random.uniform(-1, 1, 3) * [self.hgain, self.sgain, self.vgain]
             x = np.arange(0, 256, dtype=r.dtype)
-            # lut_hue = ((x * (r[0] + 1)) % 180).astype(dtype)   # original hue implementation from ultralytics<=8.3.78
             lut_hue = ((x + r[0] * 180) % 180).astype(dtype)
             lut_sat = np.clip(x * (r[1] + 1), 0, 255).astype(dtype)
             lut_val = np.clip(x * (r[2] + 1), 0, 255).astype(dtype)
-            lut_sat[0] = 0  # prevent pure white changing color, introduced in 8.3.79
+            lut_sat[0] = 0
 
             hue, sat, val = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2HSV))
             im_hsv = cv2.merge((cv2.LUT(hue, lut_hue), cv2.LUT(sat, lut_sat), cv2.LUT(val, lut_val)))
-            cv2.cvtColor(im_hsv, cv2.COLOR_HSV2BGR, dst=img)  # no return needed
+            cv2.cvtColor(im_hsv, cv2.COLOR_HSV2BGR, dst=img)
         return labels
+
 
 
 class RandomFlip:
@@ -1896,6 +1962,61 @@ class Albumentations:
         except Exception as e:
             LOGGER.info(f"{prefix}{e}")
 
+    # def __call__(self, labels: dict[str, Any]) -> dict[str, Any]:
+    #     """Apply Albumentations transformations to input labels.
+    #
+    #     This method applies a series of image augmentations using the Albumentations library. It can perform both
+    #     spatial and non-spatial transformations on the input image and its corresponding labels.
+    #
+    #     Args:
+    #         labels (dict[str, Any]): A dictionary containing image data and annotations. Expected keys are:
+    #             - 'img': np.ndarray representing the image
+    #             - 'cls': np.ndarray of class labels
+    #             - 'instances': object containing bounding boxes and other instance information
+    #
+    #     Returns:
+    #         (dict[str, Any]): The input dictionary with augmented image and updated annotations.
+    #
+    #     Examples:
+    #         >>> transform = Albumentations(p=0.5)
+    #         >>> labels = {
+    #         ...     "img": np.random.rand(640, 640, 3),
+    #         ...     "cls": np.array([0, 1]),
+    #         ...     "instances": Instances(bboxes=np.array([[0, 0, 1, 1], [0.5, 0.5, 0.8, 0.8]])),
+    #         ... }
+    #         >>> augmented = transform(labels)
+    #         >>> assert augmented["img"].shape == (640, 640, 3)
+    #
+    #     Notes:
+    #         - The method applies transformations with probability self.p.
+    #         - Spatial transforms update bounding boxes, while non-spatial transforms only modify the image.
+    #         - Requires the Albumentations library to be installed.
+    #     """
+    #     if self.transform is None or random.random() > self.p:
+    #         return labels
+    #
+    #     im = labels["img"]
+    #     if im.shape[2] != 3:  # Only apply Albumentation on 3-channel images
+    #         return labels
+    #
+    #     if self.contains_spatial:
+    #         cls = labels["cls"]
+    #         if len(cls):
+    #             labels["instances"].convert_bbox("xywh")
+    #             labels["instances"].normalize(*im.shape[:2][::-1])
+    #             bboxes = labels["instances"].bboxes
+    #             # TODO: add supports of segments and keypoints
+    #             new = self.transform(image=im, bboxes=bboxes, class_labels=cls)  # transformed
+    #             if len(new["class_labels"]) > 0:  # skip update if no bbox in new im
+    #                 labels["img"] = new["image"]
+    #                 labels["cls"] = np.array(new["class_labels"]).reshape(-1, 1)
+    #                 bboxes = np.array(new["bboxes"], dtype=np.float32)
+    #             labels["instances"].update(bboxes=bboxes)
+    #     else:
+    #         labels["img"] = self.transform(image=labels["img"])["image"]  # transformed
+    #
+    #     return labels
+        # ... existing code ...
     def __call__(self, labels: dict[str, Any]) -> dict[str, Any]:
         """Apply Albumentations transformations to input labels.
 
@@ -1930,7 +2051,35 @@ class Albumentations:
             return labels
 
         im = labels["img"]
-        if im.shape[2] != 3:  # Only apply Albumentation on 3-channel images
+
+        if im.shape[2] == 6:
+            rgb_part = im[:, :, :3]
+            ir_part = im[:, :, 3:]
+
+            if self.contains_spatial:
+                cls = labels["cls"]
+                if len(cls):
+                    labels["instances"].convert_bbox("xywh")
+                    labels["instances"].normalize(*rgb_part.shape[:2][::-1])
+                    bboxes = labels["instances"].bboxes
+                    new = self.transform(image=rgb_part, bboxes=bboxes, class_labels=cls)
+                    if len(new["class_labels"]) > 0:
+                        rgb_part = new["image"]
+                        labels["cls"] = np.array(new["class_labels"]).reshape(-1, 1)
+                        bboxes = np.array(new["bboxes"], dtype=np.float32)
+                    labels["instances"].update(bboxes=bboxes)
+
+                    ir_new = self.transform(image=ir_part, bboxes=bboxes, class_labels=cls)
+                    if len(ir_new["class_labels"]) > 0:
+                        ir_part = ir_new["image"]
+            else:
+                rgb_part = self.transform(image=rgb_part)["image"]
+                ir_part = self.transform(image=ir_part)["image"]
+
+            labels["img"] = np.concatenate([rgb_part, ir_part], axis=-1)
+            return labels
+
+        if im.shape[2] != 3:
             return labels
 
         if self.contains_spatial:
@@ -1939,17 +2088,17 @@ class Albumentations:
                 labels["instances"].convert_bbox("xywh")
                 labels["instances"].normalize(*im.shape[:2][::-1])
                 bboxes = labels["instances"].bboxes
-                # TODO: add supports of segments and keypoints
-                new = self.transform(image=im, bboxes=bboxes, class_labels=cls)  # transformed
-                if len(new["class_labels"]) > 0:  # skip update if no bbox in new im
+                new = self.transform(image=im, bboxes=bboxes, class_labels=cls)
+                if len(new["class_labels"]) > 0:
                     labels["img"] = new["image"]
                     labels["cls"] = np.array(new["class_labels"]).reshape(-1, 1)
                     bboxes = np.array(new["bboxes"], dtype=np.float32)
                 labels["instances"].update(bboxes=bboxes)
         else:
-            labels["img"] = self.transform(image=labels["img"])["image"]  # transformed
+            labels["img"] = self.transform(image=labels["img"])["image"]
 
         return labels
+
 
 
 class Format:
@@ -2102,6 +2251,35 @@ class Format:
             labels["batch_idx"] = torch.zeros(nl)
         return labels
 
+    # def _format_img(self, img: np.ndarray) -> torch.Tensor:
+    #     """Format an image for YOLO from a Numpy array to a PyTorch tensor.
+    #
+    #     This function performs the following operations:
+    #     1. Ensures the image has 3 dimensions (adds a channel dimension if needed).
+    #     2. Transposes the image from HWC to CHW format.
+    #     3. Optionally reverses the color channels (e.g., BGR to RGB) based on the bgr probability.
+    #     4. Converts the image to a contiguous array.
+    #     5. Converts the Numpy array to a PyTorch tensor.
+    #
+    #     Args:
+    #         img (np.ndarray): Input image as a Numpy array with shape (H, W, C) or (H, W).
+    #
+    #     Returns:
+    #         (torch.Tensor): Formatted image as a PyTorch tensor with shape (C, H, W).
+    #
+    #     Examples:
+    #         >>> import numpy as np
+    #         >>> img = np.random.rand(100, 100, 3)
+    #         >>> formatted_img = self._format_img(img)
+    #         >>> print(formatted_img.shape)
+    #         torch.Size([3, 100, 100])
+    #     """
+    #     if len(img.shape) < 3:
+    #         img = img[..., None]
+    #     img = img.transpose(2, 0, 1)
+    #     img = np.ascontiguousarray(img[::-1] if random.uniform(0, 1) > self.bgr and img.shape[0] == 3 else img)
+    #     img = torch.from_numpy(img)
+    #     return img
     def _format_img(self, img: np.ndarray) -> torch.Tensor:
         """Format an image for YOLO from a Numpy array to a PyTorch tensor.
 
@@ -2128,9 +2306,21 @@ class Format:
         if len(img.shape) < 3:
             img = img[..., None]
         img = img.transpose(2, 0, 1)
-        img = np.ascontiguousarray(img[::-1] if random.uniform(0, 1) > self.bgr and img.shape[0] == 3 else img)
+
+        if img.shape[0] == 6:
+            rgb_part = img[:3]
+            ir_part = img[3:]
+            should_flip = random.uniform(0, 1) > self.bgr
+            rgb_part = np.ascontiguousarray(rgb_part[::-1] if should_flip else rgb_part)
+            ir_part = np.ascontiguousarray(ir_part[::-1] if should_flip else ir_part)
+            img = np.concatenate([rgb_part, ir_part], axis=0)
+        elif img.shape[0] == 3:
+            img = np.ascontiguousarray(img[::-1] if random.uniform(0, 1) > self.bgr else img)
+
         img = torch.from_numpy(img)
         return img
+
+    # ... existing code ...
 
     def _format_segments(
         self, instances: Instances, cls: np.ndarray, w: int, h: int

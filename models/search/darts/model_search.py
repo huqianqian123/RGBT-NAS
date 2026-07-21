@@ -24,7 +24,8 @@ class FusionCell(nn.Module):
         self.num_input_nodes = args.num_input_nodes
         self.C = args.C
         self.L = args.L
-        self.bn = nn.BatchNorm2d(self.C * self._multiplier)
+        self.out_conv = nn.Conv2d(self.C*self._multiplier,self.C,1,1)
+        self.bn = nn.BatchNorm2d(self.C)
 
         # input features is a joint list of visual_features and skel_features
         for i in range(self._steps):
@@ -61,6 +62,7 @@ class FusionCell(nn.Module):
             states.append(s)
 
         out = torch.cat(states[-self._multiplier:], dim=1)
+        # out = self.out_conv(out)
         out = self.bn(out)
         out = F.relu(out,inplace=False)
 

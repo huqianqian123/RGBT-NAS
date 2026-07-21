@@ -110,14 +110,24 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .genotypes import *
+# --- 在 operations.py 顶部添加 ---
+def channel_shuffle(x, groups):
+    """
+    通道洗牌机制，用于打乱未被处理的通道和被处理的通道，促进信息交互
+    """
+    batchsize, num_channels, height, width = x.data.size()
+    channels_per_group = num_channels // groups
+    # reshape
+    x = x.view(batchsize, groups, channels_per_group, height, width)
+    # transpose
+    x = torch.transpose(x, 1, 2).contiguous()
+    # flatten
+    x = x.view(batchsize, -1, height, width)
+    return x
 
 OPS = {
     'none': lambda C, L, args: Zero(),
     'skip': lambda C, L, args: Identity(),
-    'conv_1x1': lambda C, L, args: Conv_Relu(C, kernel=1, args=args),
-    'conv_3x3': lambda C, L, args: Conv_Relu(C, kernel=3, args=args),
-    'spatial_attn': lambda C, L, args: SpatialAttention(C),
-    'channel_attn': lambda C, L, args: ChannelAttention(C)
 }
 
 class Zero(nn.Module):
@@ -176,14 +186,79 @@ class ChannelAttention(nn.Module):
         attn = torch.sigmoid(avg_out + max_out)
         return x * attn
 
+# class FusionMixedOp(nn.Module):
+#     def __init__(self, C, L, args):
+#         super().__init__()
+#         self._ops = nn.ModuleList()
+#         for primitive in PRIMITIVES:
+#             op = OPS[primitive](C, L, args)
+#             self._ops.append(op)
+#
+#     def forward(self, x, weights):
+#         out = sum(w * op(x) for w, op in zip(weights, self._ops))
+# class FusionMixedOp(nn.Module):
+#     def __init__(self, C, L, args):
+#         super().__init__()
+#         self._ops = nn.ModuleList()
+#         for primitive in PRIMITIVES:
+#             op = OPS[primitive](C, L, args)
+#             self._ops.append(op)
+#
+#     def forward(self, x, weights):
+#         out = sum(w * op(x) for w, op in zip(weights, self._ops))
+#         # if weights.dim() > 0:
+#         #     # Gumbel-Softmax hard=True 时，weights 会是 One-hot 向量 (例如[0, 1, 0, 0])
+#         #     # 我们找出为 1 的那个操作的索引
+#         #     idx = weights.argmax(dim=-1).item()
+#         #     # 【核心】：只进行被选中的那个操作的前向传播！
+#         #     out = self._ops[idx](x)
+#         #     # 乘以对应权重，确保梯度能回传给架构参数 (alpha)
+#         #     return weights[idx] * out
+#         # else:
+#         #     # 兼容非搜索阶段
+#         #     return self._ops[0](x) # 根据实际逻辑处理
+#         return out
+#         return out
+# --- 修改 operations.py 中的 FusionMixedOp ---
+
 class FusionMixedOp(nn.Module):
-    def __init__(self, C, L, args):
+    def __init__(self, C, L, args, reduction=8):
         super().__init__()
+        self.reduction = reduction  # 默认抽取 1/4 通道，极大降低显存
+        self.C = C
+        self.C_sampled = C // reduction
+
         self._ops = nn.ModuleList()
+        # 【重要】：这里的算子初始化，通道数变成了 C // 4！参数量直降 75%！
         for primitive in PRIMITIVES:
-            op = OPS[primitive](C, L, args)
+            op = OPS[primitive](self.C_sampled, L, args)
             self._ops.append(op)
 
     def forward(self, x, weights):
-        out = sum(w * op(x) for w, op in zip(weights, self._ops))
+        if weights.dim() == 0:
+            return self._ops[0](x)  # 非搜索阶段或无权重的兜底
+
+        # 1. Saliency-Guided 显著性评估：计算每个通道的空间方差
+        # 维度变化: [B, C, H, W] -> [B, C] -> [C] (对 Batch 取平均，保持同一个 Batch 抽取相同通道)
+        channel_variance = torch.var(x, dim=(2, 3)).mean(dim=0)
+
+        # 2. 获取方差最大的 Top-K (1/4) 通道的索引
+        _, topk_idx = torch.topk(channel_variance, self.C_sampled)
+
+        # 3. 物理切片分离 (Physical Slicing)：真正的降低显存，只取这 1/4 通道！
+        x_salient = x[:, topk_idx, :, :]
+
+        # 4. Gumbel-Softmax 单路径极速前向传播
+        idx = weights.argmax(dim=-1).item()  # 找出被选中的操作 (0, 1, 2...)
+        # 只有被选中的那一个操作参与计算，且只处理 1/4 通道！速度极快！
+        out_salient = self._ops[idx](x_salient) * weights[idx]
+
+        # 5. 特征回填：将被 NAS 操作处理过的显著性特征放回原位，非显著性特征走 skip connection (Identity)
+        # 用 clone() 防止 inplace 操作报错
+        out = x.clone()
+        out[:, topk_idx, :, :] = out_salient
+
+        # 6. 通道洗牌：确保显著特征与非显著特征在下一层能混合
+        out = channel_shuffle(out, groups=self.reduction)
+
         return out

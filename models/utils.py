@@ -112,19 +112,20 @@ class Cutout(object):
 
 def create_exp_dir(path, scripts_to_save=None):
     if not os.path.exists(path):
-        os.mkdir(path)
+        os.makedirs(path)
     print('Experiment dir : {}'.format(path))
-    
+    os.makedirs(os.path.join(path, 'architectures'), exist_ok=True)
     if scripts_to_save is not None:
-        os.mkdir(os.path.join(path, 'scripts'))
+        os.makedirs(os.path.join(path, 'scripts'), exist_ok=True)
         for script in scripts_to_save:
             dst_file = os.path.join(path, 'scripts', os.path.basename(script))
+            import shutil
             shutil.copyfile(script, dst_file)
 
 # for resnext-101 pretrained model
 def parse_opts(args):
     parser = argparse.ArgumentParser()
-    parser.add_argument('--rgbt_path',default='D:/EXPR/data/LLVIP')
+    parser.add_argument('--rgbt_path',default='/home/hqq/data/LLVIP')
     parser.add_argument('--video_path', default='/mnt/scratch/xiaoxiang/yihang/NVGesture/nvgesture_arch', type=str, help='Directory path of Videos')
     parser.add_argument('--annotation_path', default='kinetics.json', type=str, help='Annotation file path')
     parser.add_argument('--store_name', default='model', type=str, help='Name to store checkpoints')

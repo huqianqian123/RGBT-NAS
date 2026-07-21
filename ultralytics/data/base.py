@@ -207,6 +207,84 @@ class BaseDataset(Dataset):
             if self.single_cls:
                 self.labels[i]["cls"][:, 0] = 0
 
+    # def load_image(self, i, rect_mode=True):
+    #     """Loads 1 bimodal (RGB + NIR) image from dataset index 'i'"""
+    #     im, f, fn = self.ims[i], self.im_files[i], self.npy_files[i]
+    #     if im is None:
+    #         if fn.exists():
+    #             try:
+    #                 im = np.load(fn)
+    #             except Exception as e:
+    #                 Path(fn).unlink(missing_ok=True)
+    #                 im = None
+    #
+    #         if im is None:
+    #             # --- 🌟 双模态拼接逻辑 ---
+    #             im_rgb = cv2.imread(f)
+    #             if im_rgb is None:
+    #                 raise FileNotFoundError(f"Image Not Found {f}")
+    #
+    #             # 替换路径读取 NIR 图像
+    #             f_nir = f.replace('/images/', '/image/')
+    #             im_nir = cv2.imread(f_nir)
+    #             if im_nir is None:
+    #                 raise FileNotFoundError(f"NIR Image Not Found {f_nir}")
+    #
+    #             # 尺寸对齐
+    #             if im_rgb.shape[:2] != im_nir.shape[:2]:
+    #                 im_nir = cv2.resize(im_nir, (im_rgb.shape[1], im_rgb.shape[0]))
+    #
+    #             # RGB(3) + NIR(3) → 拼接成 6 通道
+    #             im = np.concatenate((im_rgb, im_nir), axis=-1)
+    #             print(im.shape)
+    #             # -----------------------
+    #
+    #             # 保存 npy 缓存加速下次读取
+    #             np.save(fn, im)
+    #
+    #         # 缓存到内存
+    #         self.ims[i] = im
+    #         h0, w0 = im.shape[:2]  # orig hw
+    #         if rect_mode:  # resize long side to imgsz while maintaining aspect ratio
+    #             r = self.imgsz / max(h0, w0)  # ratio
+    #             if r != 1:  # if sizes are not equal
+    #                 w, h = (min(math.ceil(w0 * r), self.imgsz), min(math.ceil(h0 * r), self.imgsz))
+    #                 im = cv2.resize(im, (w, h), interpolation=cv2.INTER_LINEAR)
+    #         elif not (h0 == w0 == self.imgsz):  # resize by stretching image to square imgsz
+    #             im = cv2.resize(im, (self.imgsz, self.imgsz), interpolation=cv2.INTER_LINEAR)
+    #         if im.ndim == 2:
+    #             im = im[..., None]
+    #
+    #         # Add to buffer if training with augmentations
+    #         if self.augment:
+    #             self.ims[i], self.im_hw0[i], self.im_hw[i] = im, (h0, w0), im.shape[:2]  # im, hw_original, hw_resized
+    #             self.buffer.append(i)
+    #             if 1 < len(self.buffer) >= self.max_buffer_length:  # prevent empty buffer
+    #                 j = self.buffer.pop(0)
+    #                 if self.cache != "ram":
+    #                     self.ims[j], self.im_hw0[j], self.im_hw[j] = None, None, None
+    #
+    #         return im, (h0, w0), im.shape[:2]
+    #
+    #     return self.ims[i], self.im_hw0[i], self.im_hw[i]
+        # 矩形训练模式（YOLO 原版必须）
+
+        # if rect_mode:
+        #     h0, w0 = im.shape[:2]
+        #     r = self.imgsz / max(h0, w0)
+        #     if r != 1:
+        #         im = cv2.resize(im, (int(w0 * r), int(h0 * r)), interpolation=cv2.INTER_LINEAR)
+        #     h, w = im.shape[:2]
+        #     return im, (h, w), (h0, w0), (h, w)
+        # else:
+        #     # 普通模式
+        #     h0, w0 = im.shape[:2]
+        #     im = cv2.resize(im, (self.imgsz, self.imgsz))
+        #     h, w = self.imgsz, self.imgsz
+        #     return im, (h, w), (h0, w0), (h, w)
+        #
+        # # return self.ims[i], self.im_hw0[i], self.im_hw[i]
+
     def load_image(self, i: int, rect_mode: bool = True) -> tuple[np.ndarray, tuple[int, int], tuple[int, int]]:
         """Load an image from dataset index 'i'.
 
@@ -231,8 +309,10 @@ class BaseDataset(Dataset):
                     LOGGER.warning(f"{self.prefix}Removing corrupt *.npy image file {fn} due to: {e}")
                     Path(fn).unlink(missing_ok=True)
                     im = imread(f, flags=self.cv2_flag)  # BGR
+                    im_ir = imread(f.replace('images', 'image'), flags=self.cv2_flag)
             else:  # read image
                 im = imread(f, flags=self.cv2_flag)  # BGR
+                im_ir = imread(f.replace('images', 'image'), flags=self.cv2_flag)
             if im is None:
                 raise FileNotFoundError(f"Image Not Found {f}")
 
@@ -242,11 +322,15 @@ class BaseDataset(Dataset):
                 if r != 1:  # if sizes are not equal
                     w, h = (min(math.ceil(w0 * r), self.imgsz), min(math.ceil(h0 * r), self.imgsz))
                     im = cv2.resize(im, (w, h), interpolation=cv2.INTER_LINEAR)
+                    im_ir = cv2.resize(im_ir, (w, h), interpolation=cv2.INTER_LINEAR)
             elif not (h0 == w0 == self.imgsz):  # resize by stretching image to square imgsz
                 im = cv2.resize(im, (self.imgsz, self.imgsz), interpolation=cv2.INTER_LINEAR)
+                im_ir = cv2.resize(im_ir, (self.imgsz, self.imgsz), interpolation=cv2.INTER_LINEAR)
             if im.ndim == 2:
                 im = im[..., None]
-
+            if im_ir.ndim == 2:
+                im_ir = im_ir[..., None]
+            im = np.concatenate((im, im_ir), axis=-1)
             # Add to buffer if training with augmentations
             if self.augment:
                 self.ims[i], self.im_hw0[i], self.im_hw[i] = im, (h0, w0), im.shape[:2]  # im, hw_original, hw_resized
@@ -255,7 +339,7 @@ class BaseDataset(Dataset):
                     j = self.buffer.pop(0)
                     if self.cache != "ram":
                         self.ims[j], self.im_hw0[j], self.im_hw[j] = None, None, None
-
+            #
             return im, (h0, w0), im.shape[:2]
 
         return self.ims[i], self.im_hw0[i], self.im_hw[i]

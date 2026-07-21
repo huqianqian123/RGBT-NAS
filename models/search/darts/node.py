@@ -25,13 +25,13 @@ class Found_NodeCell(nn.Module):
         self.compile(op_names, indices, inner_steps)
 
         if self.node_multiplier != 1:
-            self.out_conv = nn.Conv1d(self.C * self.node_multiplier, self.C, 1, 1)
-            self.bn = nn.BatchNorm1d(self.C)
-            self.out_dropout = nn.Dropout(args.drpt)
+            self.out_conv = nn.Conv2d(self.C * self.node_multiplier, self.C, 1, 1)
+            self.bn = nn.BatchNorm2d(self.C)
+            self.out_dropout = nn.Dropout2d(args.drpt)
         
         # skip v3 and v4
-        self.ln = nn.LayerNorm([self.C, self.L])
-        self.dropout = nn.Dropout(args.drpt)
+        self.out_bn = nn.BatchNorm2d(self.C)
+        self.dropout = nn.Dropout2d(args.drpt)
 
     def compile(self, edge_op_names, edge_indices, inner_steps):
         for name in edge_op_names:
@@ -63,7 +63,7 @@ class Found_NodeCell(nn.Module):
 
         # inner output step is cat_conv_relu
         out = torch.cat(states[-self.node_multiplier:], dim=1)
-    
+
         if self.node_multiplier != 1:
             out = self.out_conv(out)
             out = self.bn(out)
@@ -71,7 +71,7 @@ class Found_NodeCell(nn.Module):
             out = self.out_dropout(out)
         # # skip v4
         out += x
-        out = self.ln(out)
+        out = self.out_bn(out)
 
         return out
 
@@ -115,9 +115,9 @@ class Found_MFAS_FusionNode(nn.Module):
 
         self.C = args.C
 
-        self.conv = nn.Conv1d(self.C * 2, self.C, 1, 1)
-        self.bn = nn.BatchNorm1d(self.C)
-        self.dropout = nn.Dropout(args.drpt)
+        self.conv = nn.Conv2d(self.C * 2, self.C, 1, 1)
+        self.bn = nn.BatchNorm2d(self.C)
+        self.dropout = nn.Dropout2d(args.drpt)
         
     def forward(self, x, y):
         # inner output step is cat_conv_relu

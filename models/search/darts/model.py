@@ -28,7 +28,7 @@ class Found_FusionCell(nn.Module):
         self._compile(self.C, self.L, op_names, indices, concat, step_nodes, args)
         self._steps = steps
         # self.bn = nn.BatchNorm1d(self.C * self._multiplier)
-        self.ln = nn.LayerNorm([self.C * self._multiplier, self.L])
+        self.bn = nn.BatchNorm2d(self.C * self._multiplier)
 
 
     def _compile(self, C, L, op_names, indices, concat, gene_step_nodes, args):
@@ -81,9 +81,8 @@ class Found_FusionCell(nn.Module):
         
         out = torch.cat(states[-self._multiplier:], dim=1)
         # out = self.bn(out)
-        out = self.ln(out)
+        out = self.bn(out)
         out = F.relu(out)
-        out = out.view(out.size(0), -1)
 
         # print("cell out shape:". out.shape)
         return out
@@ -104,7 +103,7 @@ class Found_Random_FusionCell(nn.Module):
         self._compile(self.C, self.L, op_names, indices, concat, step_nodes, args)
         self._steps = steps
         # self.bn = nn.BatchNorm1d(self.C * self._multiplier)
-        self.ln = nn.LayerNorm([self.C * self._multiplier, self.L])
+        self.bn = nn.BatchNorm2d(self.C * self._multiplier)
 
     def _compile(self, C, L, op_names, indices, concat, gene_step_nodes, args):
         assert len(op_names) == len(indices)
@@ -152,9 +151,9 @@ class Found_Random_FusionCell(nn.Module):
         
         out = torch.cat(states[-self._multiplier:], dim=1)
         # out = self.bn(out)
-        out = self.ln(out)
+        out = self.bn(out)
         out = F.relu(out)
-        out = out.view(out.size(0), -1)
+
 
         # print("cell out shape:". out.shape)
         return out
@@ -174,8 +173,8 @@ class Found_FusionNetwork(nn.Module):
         self._num_keep_edges = num_keep_edges
         # self.drop_prob = args.drop_path_prob
 
-        # self.cell = Found_FusionCell(steps, args, self._genotype)
-        self.cell = Found_Random_FusionCell(steps, args, self._genotype)
+        self.cell = Found_FusionCell(steps, args, self._genotype)
+        #self.cell = Found_Random_FusionCell(steps, args, self._genotype)
 
     def forward(self, input_features):
         assert self._num_input_nodes == len(input_features)

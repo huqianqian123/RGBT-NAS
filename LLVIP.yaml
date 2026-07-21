@@ -1,8 +1,38 @@
-path: D:/EXPR/data/LLVIP  # dataset root dir
-train: D:/EXPR/data/LLVIP/visible/train  # train images
-val: D:/EXPR/data/LLVIP/visible/test  # val images
-test:  # test images (optional)
+#path: D:/EXPR/data/LLVIP  # dataset root dir
+#train: D:/EXPR/data/LLVIP/visible/train  # train images
+#val: D:/EXPR/data/LLVIP/visible/test  # val images
+#test:  # test images (optional)
+#
+## Classes
+#nc: 1  # number of classes
+#names: ['person']  # class names
+# ==========================================
+# 通用双模态目标检测数据集配置文件 (RGB + 次模态)
+# ==========================================
 
-# Classes
-nc: 1  # number of classes
-names: ['person']  # class names
+# ----------------- 类别信息 -----------------
+# 1. 类别数量 (Number of classes)
+nc: 1
+ch: 6
+multi_modal: True
+# 2. 类别名称字典 (Class names)
+# 务必与 txt 标注文件中的 ID (0, 1, 2...) 严格对应
+names:
+  0: "person"
+  # 1: <填写类别名称_1>
+  # 2: <填写类别名称_2>
+
+# ----------------- 路径信息 -----------------
+# 强烈建议使用绝对路径 (Absolute paths)，以彻底避免路径找不到的玄学报错
+
+# 3. 训练集路径 (Training sets)
+train: D:/EXPR/data/LLVIP/images/train
+train_ir: D:/EXPR/data/LLVIP/image/train
+
+# 4. 验证集路径 (Validation sets)
+val: D:/EXPR/data/LLVIP/images/val
+val_ir: D:/EXPR/data/LLVIP/image/val
+
+# 5. 测试集路径 (Test sets - 可选)
+test: D:/EXPR/data/LLVIP/images/test
+test_ir: D:/EXPR/data/LLVIP/image/test

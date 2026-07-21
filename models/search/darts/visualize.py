@@ -48,47 +48,97 @@ def plot(genotype, filename, args, task=None):
         
         input_nodes_A = []
         input_nodes_B = []
-        
         with c.subgraph(name='cluster_video_features', node_attr={'shape': 'box'}) as ca:
-            ca.attr(style='rounded, filled', color='lightgrey', 
-                           fontsize='20', align='center')
+            ca.attr(style='rounded, filled', color='lightgrey',
+                    fontsize='20', align='center')
 
             input_nodes_A = ["Video_1", "Video_2", "Video_3", "Video_4"]
             if task == 'mmimdb':
                 input_nodes_A = ["Image_1", "Image_2", "Image_3", "Image_4"]
-            
+
             if task == 'nvgesture' or task == 'ego':
                 input_nodes_A = ["RGB_1", "RGB_2", "RGB_3", "RGB_4"]
 
+            # ========== 修改开始：RGB-T 任务动态适配输入节点数 ==========
             if task == 'rgbt':
-                input_nodes_A = ["RGB_1", "RGB_2", "RGB_3"]
+                if num_input_nodes == 2:
+                    # 单个 Cell 只搜索两个输入：RGB + IR（对应某一尺度，如 P3）
+                    input_nodes_A = ["RGB"]
+                else:
+                    # 默认/多尺度全局视图：6 个输入节点
+                    input_nodes_A = ["RGB_1", "RGB_2", "RGB_3"]
+            # ========== 修改结束 ==========
+
             for input_node in input_nodes_A:
                 ca.node(input_node, fillcolor='lightskyblue1')
-            
-            for i in range(len(input_nodes_A)-1):
-                c.edge(input_nodes_A[i], input_nodes_A[i+1], label=None)
-            
-            
-    
+
+            for i in range(len(input_nodes_A) - 1):
+                c.edge(input_nodes_A[i], input_nodes_A[i + 1], label=None)
+
         with c.subgraph(name='cluster_skeleton_features', node_attr={'shape': 'box'}) as cb:
-            cb.attr(style='rounded, filled', color='lightgrey', 
-                           fontsize='20', align='center')
+            cb.attr(style='rounded, filled', color='lightgrey',
+                    fontsize='20', align='center')
 
             input_nodes_B = ["Skeleton_1", "Skeleton_2", "Skeleton_3", "Skeleton_4"]
             if task == 'mmimdb':
                 input_nodes_B = ["Text_1", "Text_2"]
-            
-            if task == 'nvgesture' or task == 'ego':
-                input_nodes_B = ["Depth_1", "Depth_2", "Depth_3", "Depth_4"]
 
+            if task == 'nvgesture' or task == 'ego':
+                input_nodes_B = ["Depth_1", "Depth_2", "Depth_3"]
+
+            # ========== 修改开始：RGB-T 任务动态适配输入节点数 ==========
             if task == 'rgbt':
-                input_nodes_B = ["IR_1", "IR_2", "IR_3"]
+                if num_input_nodes == 2:
+                    input_nodes_B = ["IR"]
+                else:
+                    input_nodes_B = ["IR_1", "IR_2", "IR_3"]
+            # ========== 修改结束 ==========
 
             for input_node in input_nodes_B:
                 cb.node(input_node, fillcolor='darkolivegreen1')
-            
-            for i in range(len(input_nodes_B)-1):
-                c.edge(input_nodes_B[i], input_nodes_B[i+1], label=None)
+
+            for i in range(len(input_nodes_B) - 1):
+                c.edge(input_nodes_B[i], input_nodes_B[i + 1], label=None)
+        # with c.subgraph(name='cluster_video_features', node_attr={'shape': 'box'}) as ca:
+        #     ca.attr(style='rounded, filled', color='lightgrey',
+        #                    fontsize='20', align='center')
+        #
+        #     input_nodes_A = ["Video_1", "Video_2", "Video_3", "Video_4"]
+        #     if task == 'mmimdb':
+        #         input_nodes_A = ["Image_1", "Image_2", "Image_3", "Image_4"]
+        #
+        #     if task == 'nvgesture' or task == 'ego':
+        #         input_nodes_A = ["RGB_1", "RGB_2", "RGB_3", "RGB_4"]
+        #
+        #     if task == 'rgbt':
+        #         input_nodes_A = ["RGB_1", "RGB_2", "RGB_3"]
+        #     for input_node in input_nodes_A:
+        #         ca.node(input_node, fillcolor='lightskyblue1')
+        #
+        #     for i in range(len(input_nodes_A)-1):
+        #         c.edge(input_nodes_A[i], input_nodes_A[i+1], label=None)
+        #
+        #
+        #
+        # with c.subgraph(name='cluster_skeleton_features', node_attr={'shape': 'box'}) as cb:
+        #     cb.attr(style='rounded, filled', color='lightgrey',
+        #                    fontsize='20', align='center')
+        #
+        #     input_nodes_B = ["Skeleton_1", "Skeleton_2", "Skeleton_3", "Skeleton_4"]
+        #     if task == 'mmimdb':
+        #         input_nodes_B = ["Text_1", "Text_2"]
+        #
+        #     if task == 'nvgesture' or task == 'ego':
+        #         input_nodes_B = ["Depth_1", "Depth_2", "Depth_3", "Depth_4"]
+        #
+        #     if task == 'rgbt':
+        #         input_nodes_B = ["IR_1", "IR_2", "IR_3"]
+        #
+        #     for input_node in input_nodes_B:
+        #         cb.node(input_node, fillcolor='darkolivegreen1')
+        #
+        #     for i in range(len(input_nodes_B)-1):
+        #         c.edge(input_nodes_B[i], input_nodes_B[i+1], label=None)
                 
                 # for j in range(steps):        
                 #     node_x_name = "X_C{}".format(j)

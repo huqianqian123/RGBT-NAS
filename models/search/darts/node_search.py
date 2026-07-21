@@ -42,8 +42,8 @@ class NodeCell(nn.Module):
             self.out_dropout = nn.Dropout(args.drpt)
 
         # skip v3 and v4
-        self.ln = nn.LayerNorm([self.C, self.L])
-        self.dropout = nn.Dropout(args.drpt)
+        self.out_bn = nn.BatchNorm2d(self.C)
+        self.dropout = nn.Dropout2d(args.drpt)
 
     def forward(self, x, y, edge_weights, node_weights):
         states = [x, y]
@@ -65,7 +65,7 @@ class NodeCell(nn.Module):
         
         # skip v4
         out = out + x
-        # out = self.ln(out)
+        out = self.out_bn(out)
         
         return out
 
